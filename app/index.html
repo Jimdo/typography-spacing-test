@@ -21,12 +21,12 @@
 <script src="_ds/jimdo-design-system-jui-9e82d52b-a387-4843-9ac5-0d0f4f571fcb/_ds_bundle.js?v=jui85c"></script>
 <script src="cms-icons.js?v=n16"></script>
 <script src="docs-kit.js?v=14"></script>
-<script src="system.js?v=147"></script>
+<script src="system.js?v=148"></script>
 <script src="themesites.js?v=63"></script>
 <script src="expert-prompts.js?v=7cde5908"></script>
-<script src="typesystem.js?v=14.14"></script>
-<script src="specs.js?v=33"></script>
-<script src="components.js?v=222"></script>
+<script src="typesystem.js?v=14.15"></script>
+<script src="specs.js?v=34"></script>
+<script src="components.js?v=223"></script>
 <script src="companion.js?v=17"></script>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Infant:wght@600&family=Mulish:wght@400;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -3833,8 +3833,11 @@ class Component extends DCLogic {
     // Read or show (Nov 5, Alberto: pictures, not a slider): each stop is a face of the mini page at its text size and
     // heading contrast together, so More to show draws small lines under a big Title and More to read the reverse
     const MOOD_NOW = this.moodOf();
-    const readOpts = Component.READ_SHOW.map(([z, c0, label]) => { const c = ctl === 'onesize' ? Component.moodAt(MOOD_NOW, z) : c0, on = ctl === 'onesize' ? committed('size') === z : committed('size') === z && committed('scale') === c;
-      return Object.assign({ label, checked: on ? 'true' : 'false', select: pick({ size: z, scale: c }), style: optStyle, nameStyle: optName, face: face() }, hover({ size: z, scale: c }), pageFace({ size: z, scale: c })); });
+    // (Nov 25, Alberto, after the usability test: In between and More to read looked alike) each face shows its balance of
+    // headline and text, not only its sizes: More to show one line under its big Title, In between two, More to read three
+    const readFace = (o, n) => { const p = pageFace(o), off = { display: 'none' }; return Object.assign(p, n < 3 ? { line3: off } : {}, n < 2 ? { line2: off } : {}); };
+    const readOpts = Component.READ_SHOW.map(([z, c0, label], i) => { const c = ctl === 'onesize' ? Component.moodAt(MOOD_NOW, z) : c0, on = ctl === 'onesize' ? committed('size') === z : committed('size') === z && committed('scale') === c;
+      return Object.assign({ label, checked: on ? 'true' : 'false', select: pick({ size: z, scale: c }), style: optStyle, nameStyle: optName, face: face() }, hover({ size: z, scale: c }), readFace({ size: z, scale: c }, i + 1)); });
     // Block spacing is vertical (Nov 1): two short blocks, further apart as the space grows
     // Block spacing: two blocks of the mini page, the second on a tint, apart by their real block padding (Desktop, scaled)
     // Block spacing (Nov 4, Alberto): two blocks of a page, the second on the theme's Alternate color, laid out from the top
@@ -3921,7 +3924,7 @@ class Component extends DCLogic {
       moodChips: TS ? TS.SCALES.map(([k]) => { const on = this.moodOf() === k;
         return { label: Component.MOOD[k], checked: on ? 'true' : 'false', select: () => { this.endPreview(); this.pickMood(k); },
           style: { all: 'unset', boxSizing: 'border-box', flex: '1 1 0', textAlign: 'center', padding: '6px 8px', borderRadius: 8, cursor: 'pointer', border: on ? '2px solid #004CED' : '1px solid #E6E6E6', margin: on ? 0 : 1, color: on ? '#004CED' : '#151517' } }; }) : [], apShowHeading: ctl !== 'onesize' && ctl !== 'readshow' && ctl !== 'fontonly', showSizeFaces: ctl !== 'readshow', oneSlider: ctl === 'readshow' || ctl === 'onesize',
-      oneHint: ctl === 'onesize' || ctl === 'readshow' || ctl === 'fontonly', sizeHintOne: ctl === 'fontonly' ? 'Changes all text and the space around it' : ctl === 'readshow' ? 'Small text under bolder headings puts photos and headings first. Bigger text under calmer headings is easier to read for long' : 'Changes all text and the space around it. Your headings keep your theme’s mood',
+      oneHint: ctl === 'onesize' || ctl === 'readshow' || ctl === 'fontonly', sizeHintOne: ctl === 'fontonly' ? 'Changes all text on your site and the space around it' : ctl === 'readshow' ? 'Changes text and headings together' : 'Changes all text on your site and the space around it. Your headings keep your theme’s mood',
       // Read or show (Nov 5): one thumb for size and heading contrast together; a mix off the axis (from another variant)
       // shows no thumb until it's moved, like the old Slider
       ...(() => { const RS = Component.READ_SHOW, at = RS.findIndex(([z, c]) => z === ts.size && c === ts.scale);
@@ -3982,7 +3985,7 @@ class Component extends DCLogic {
       }, minis(c, false, shape)); };
     const cur = CSY && curK ? CSY.theme.card(curK) : null;
     const nm = (list, v) => ((list.find((x) => x[0] === v) || [])[1] || v);
-    const SZN = { S: 'Small', M: 'Medium', L: 'Large' }, BSN = 'Block spacing ' + nm(TS.DENSITY, ts.density), sizeSummary = ctl === 'fontonly' ? 'Font size ' + (SZN[ts.size] || ts.size) + ', ' + BSN : ctl === 'onesize' ? 'Font size ' + (SZN[ts.size] || ts.size) + ', ' + Component.MOOD[this.moodOf()] + ' headings, ' + BSN : ctl === 'readshow' ? (((Component.READ_SHOW.find(([z, c]) => z === ts.size && c === ts.scale) || [])[2]) || 'Your own mix') + ', ' + BSN : ctl === 'onesize' ? 'Size ' + ({ S: 'Small', M: 'Medium', L: 'Large' }[ts.size] || ts.size) + ', ' + BSN : ctl === 'looks' ? (curLook ? curLook[1] : 'Custom') : ctl === 'slider' ? (stopAt >= 0 ? 'Step ' + (stopAt + 1) + ' of 5' : 'Your own mix')
+    const SZN = { S: 'Small', M: 'Medium', L: 'Large' }, BSN = 'Block spacing ' + nm(TS.DENSITY, ts.density), sizeSummary = ctl === 'fontonly' ? 'Font size ' + (SZN[ts.size] || ts.size) + ', ' + BSN : ctl === 'onesize' ? 'Font size ' + (SZN[ts.size] || ts.size) + ', ' + Component.MOOD[this.moodOf()] + ' headings, ' + BSN : ctl === 'readshow' ? 'Text and headings ' + (((Component.READ_SHOW.find(([z, c]) => z === ts.size && c === ts.scale) || [])[2]) || 'your own mix') + ', ' + BSN : ctl === 'onesize' ? 'Size ' + ({ S: 'Small', M: 'Medium', L: 'Large' }[ts.size] || ts.size) + ', ' + BSN : ctl === 'looks' ? (curLook ? curLook[1] : 'Custom') : ctl === 'slider' ? (stopAt >= 0 ? 'Step ' + (stopAt + 1) + ' of 5' : 'Your own mix')
       : 'Font size ' + (SZN[ts.size] || ts.size) + ', Headings ' + Component.HEAD_NAMES[ts.scale] + ', ' + BSN;  // the editor's labels in full (Nov 12)
     const curOf = (list) => list.find((o) => o.checked === 'true') || list[1];
     const cs = curOf(namedSizes), csc = curOf(namedScales), cd = curOf(namedDensities);
@@ -4513,7 +4516,7 @@ class Component extends DCLogic {
       compNudge: ap === 'size' && !!compTipsNow[0],
       // only for a selected setting, never while an option is previewed on hover (Nov 20, Alberto); hidden, not unmounted: mounting it
       // mid-render left its JUI text empty
-      compNudgeStyle: { display: this.ctlPrev ? 'none' : 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, padding: 16, borderRadius: 12, background: '#f8f8f8' }, compNudgeText: compTipsNow[0] ? compTipsNow[0].nudge : '', compNudgeGo: () => { if (compTipsNow[0]) this.openCompOn(compTipsNow[0].id); },
+      compNudgeStyle: { display: this.ctlPrev ? 'none' : 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, padding: 16, borderRadius: 12, background: '#f8f8f8' }, compNudgeText: compTipsNow[0] ? (ctl === 'readshow' ? compTipsNow[0].nudge.replace(/ with \w+ headings\.$/, '.') : compTipsNow[0].nudge) : '', compNudgeGo: () => { if (compTipsNow[0]) this.openCompOn(compTipsNow[0].id); },
       openComp: () => { if (vpName !== 'Desktop') { this.toast('Companion opens on Desktop in this prototype'); return; } this.loadThemeFonts(); this.hoverEl = null; this.setState({ comp: true, rect: null, ringOn: false }); },
       mColorBtnStyle: (() => { const c = BG.find(x => x.name === curBg) || BG[0]; return { background: c.hex, color: c.dark ? '#ffffff' : '#000000' }; })(),
       ready, icons, railItems, navSpacerStyle, navStyle, navHeadStyle, backCardStyle, backRowStyle, navExpanded, toggleNav, navEnter, navLeave, navToggleLabel: navPinned ? "Collapse sidebar" : "Pin sidebar open", frameStyle, frameRef: this.frameRef, iaRef: this.iaRef,

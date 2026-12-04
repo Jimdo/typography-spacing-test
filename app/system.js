@@ -121,6 +121,10 @@
   const cardDE = (L) => 0.032 + 0.035 * (1 - L) ** 2 + 0.06 * Math.max(0, (0.3 - L) / 0.3) ** 2;
   // OKLab understates differences near black (screens add glare and crush dark tones), so the card must also reach this
   // contrast ratio, which grows toward black: 1.06 near white, about 1.36 near black. The bigger of the two steps wins
+  // In review (Nov 23): extra card chroma, ×1.25 on near-gray blocks, fading to none on tinted ones (block C 0.02 → 0.04),
+  // so near-gray cards look less muddy, pastels don't get over-tinted, and vivid blocks don't turn neon. Set per theme by engine(), like GAMUT
+  let CARD_BOOST = 1.25;
+  const cardBoost = (C) => 1 + (CARD_BOOST - 1) * Math.max(0, Math.min(1, (0.04 - C) / 0.02));
   const cardCR = (L) => 1.06 + 0.3 * (1 - L) ** 3;
   // the most chroma a lightness and hue can hold in the current gamut, found by halving the range 24 times (no OKLCH
   // color has more than 0.4)
@@ -135,7 +139,7 @@
     // the block; a lighter card keeps the block's chroma (more turned near-black cards brown). Blocks with a hue keep
     // at least 0.02·(1 − L)², so a dark navy card doesn't go gray
     const room = maxChroma(L, H);
-    const chromaAt = (L2) => { const c = dir > 0 ? C : C * Math.min(1.25, room > 1e-4 ? maxChroma(L2, H) / room : 1); return C >= 0.005 ? Math.max(c, 0.02 * (1 - L) ** 2) : c; };
+    const chromaAt = (L2) => { const c = (dir > 0 ? C : C * Math.min(1.25, room > 1e-4 ? maxChroma(L2, H) / room : 1)); return C >= 0.005 ? Math.max(c, 0.02 * (1 - L) ** 2) : c; };
     // the card `step` thousandths of lightness away from the block, with its chroma times `boost`
     const cardAt = (step, boost = 1) => { const L2 = L + dir * step / 1000; return fitGamut(L2, chromaAt(L2) * boost, H); };
     const farEnough = (x) => deltaE(x, bg) >= steps * cardDE(L) && contrast(x, bg) >= cardCR(L) ** steps;
@@ -143,12 +147,23 @@
     // 1. step lightness until the card is far enough from the block, both perceptually (ΔE) and in contrast (at most 0.4)
     let step = 0, card = bg;
     for (; step < 400; step++) { card = cardAt(step); if (farEnough(card)) break; }
+    // the extra card chroma (In review) goes on top of that step, so it never shrinks the lightness difference
+    const kB = cardBoost(C); card = cardAt(step, kB);
     // 2. if that pushed the accent under its minimum: step back until it reads, then win distance back with chroma (×1.6 at most)
     if (!keepsAccent(card)) {
-      while (step > 0 && !keepsAccent(card)) card = cardAt(--step);
-      for (let k = 1; k <= 12; k++) { const y = cardAt(step, 1 + k * 0.05); if (!keepsAccent(y)) break; card = y; if (deltaE(y, bg) >= cardDE(L)) break; }
+      while (step > 0 && !keepsAccent(card)) card = cardAt(--step, kB);
+      for (let k = 1; k <= 12; k++) { const y = cardAt(step, kB * (1 + k * 0.05)); if (!keepsAccent(y)) break; card = y; if (deltaE(y, bg) >= cardDE(L)) break; }
     }
     return norm(card);
+  };
+
+  // the accent on a card (4.3): when the block's accent only just passes on the block, the card, a step further, can
+  // take it under its minimum. Move the accent's OKLCH lightness away from the card, hue and chroma kept, just until it
+  // reads (at most 0.06, about the widest that gap gets); null if that isn't enough, and the card part uses Ink
+  const deepen = (accent, card, min = 4.5) => {
+    const [L, C, H] = toOklch(accent), dir = L < toOklch(card)[0] ? -1 : 1;
+    for (let i = 1; i <= 60; i++) { const x = fitGamut(L + dir * i / 1000, C, H); if (contrast(x, card) >= min) return { hex: norm(x), dL: dir * i / 1000 }; }
+    return null;
   };
 
   // every blend is a straight line in OKLab (see mixLab)
@@ -256,7 +271,7 @@
 
   // ---- settings (saved per browser) ----
   const KEY = 'color-system-v4b';
-  const DEFAULTS = { palette: 'gaia', bg: 'Base', style: 'Tinted', inkv: 'soft', tab: 'specimen', show: 'off', colors: 'fixed', label: 'bg', scope: 'theme', codeLang: 'js' };
+  const DEFAULTS = { palette: 'gaia', bg: 'Base', style: 'Tinted', inkv: 'soft', tab: 'specimen', show: 'off', colors: 'fixed', label: 'bg', cardC: 'boost', scope: 'theme', codeLang: 'js' };
   let S = Object.assign({}, DEFAULTS);
   try { S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* storage blocked: defaults */ }
   // switches that were decided and removed (card, blend, fallback, rule, status, lines, gamut) may still be saved: drop them
@@ -277,7 +292,7 @@
   // (the button label is the surface color) or 'ink'
   const engine = (pal, opt) => {
     const p = Object.assign({ White: '#FFFFFF', Black: '#000000' }, pal);
-    const gm = gamutOf(p), useG = () => { GAMUT = GAMUT_FORCE || gm; }; useG();
+    const gm = gamutOf(p), boost = opt.cardC === 'today' ? 1 : 1.25, useG = () => { GAMUT = GAMUT_FORCE || gm; CARD_BOOST = boost; }; useG();
     // the inks: a near-black and a near-white in the page's hue, so text belongs to the theme. The hue is Base's, or
     // Inverted's or Brand's when Base is near gray (C < 0.01). With 'pure', plain black and white
     const art = opt.inkv !== 'pure';
@@ -304,9 +319,10 @@
       if (c2 >= min) return { hex: s2, why: 'Brand: Shade1, because SecondaryColor is ' + fmt(cs), brand: true };
       return { hex: ink(s), why: 'Ink, because SecondaryColor is ' + fmt(cs) + ' and Shade1 ' + fmt(c2), brand: false };
     };
-    // the card surface, built so the block's accent keeps its minimum on it
+    // the card surface: always the full card step from its block (Nov 23: it no longer shrinks to protect the accent;
+    // the accent goes a touch deeper on the card instead, see deepen())
     const emphasis = (bg) => {
-      const acc = brand(bg, MIN), hex = derivedCard(bg, acc.brand ? acc.hex : null, MIN);
+      const hex = derivedCard(bg, null, MIN);
       return { hex, why: 'Derived: the block\'s own color, ' + (toOklch(bg)[0] >= 0.45 ? 'darker' : 'lighter') };
     };
     // one target on one surface, in one style
@@ -316,9 +332,11 @@
       if (src === 'ink') r = { hex: ink(surface), why: 'Ink' };
       // on a card, accent targets take the block's accent as it is, so card and block match; if even the card can't keep
       // it at the minimum (only some custom palettes), Ink, the same rule as on the block
-      else if (src === 'brand') r = !ctx.accent ? brand(surface, min)
+      else if (src === 'brand') { const d = ctx.accent && deepen(ctx.accent.hex, surface, min);
+        r = !ctx.accent ? brand(surface, min)
         : contrast(ctx.accent.hex, surface) >= min - 1e-9 ? { hex: ctx.accent.hex, why: ctx.accent.brand ? 'Brand: the block\'s accent' : 'Ink, like the block', brand: ctx.accent.brand }
-        : { hex: ink(surface), why: 'Ink, because the block\'s accent is ' + fmt(contrast(ctx.accent.hex, surface)) + ' on the card', brand: false };
+        : d ? { hex: d.hex, why: 'The block\'s accent, L ' + (d.dL < 0 ? '−' : '+') + Math.abs(d.dL).toFixed(3) + ' to keep ' + fmt(min) + ' on the card', brand: ctx.accent.brand }
+        : { hex: ink(surface), why: 'Ink, because the block\'s accent is ' + fmt(contrast(ctx.accent.hex, surface)) + ' on the card', brand: false }; }
       else if (src === 'emph') r = emphasis(surface);
       // the button label: the surface color (it always passes, since the fill was picked at 4.5:1 on that surface), or Ink
       else if (src === 'fillInk') r = opt.label === 'bg' ? { hex: surface, why: 'The background color on the fill (same pair as the fill on the background)' } : { hex: ink(ctx.fill), why: 'Ink on the button fill' };
@@ -1818,8 +1836,8 @@
     + '.cs-bgalias{font-size:var(--doc-label);font-weight:400;opacity:.62;white-space:nowrap}.cs-side .cs-bgname{background:#3a3a42;border-color:transparent;color:#fff}.cs-side .cs-bgname:hover{background:#45454e}.cs-side .cs-bgname[aria-checked="true"]{background:#cdcdd4;border-color:#cdcdd4;box-shadow:none;color:#151517}.cs-side .cs-bgname[aria-checked="true"] .mono{color:#45454e}.cs-custom{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:-6px}.cs-cpick{display:flex;align-items:center;gap:10px;padding:6px;border-radius:10px;background:#3a3a42;cursor:pointer}.cs-cpsw{position:relative;flex:none;width:30px;height:30px;border-radius:7px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}.cs-cpsw input{position:absolute;inset:-8px;width:46px;height:46px;border:0;padding:0;background:none;cursor:pointer}.cs-cpname{display:flex;flex-direction:column;font-size:14px;font-weight:500;line-height:1.25;min-width:0}.cs-cpname input.cs-hexchip{width:76px;border:0;outline:none;font:inherit}.cs-cpname input.cs-hexchip:focus{box-shadow:0 0 0 1px #cdcdd4}.cs-side .cs-hexchip{display:inline-block;align-self:flex-start;margin-top:3px;font-family:\'JetBrains Mono\',ui-monospace,Menlo,monospace;font-size:var(--doc-label);font-weight:500;color:#ececf0;background:#4c4c56;padding:1px 5px;border-radius:4px;line-height:1.4}.cs-side .cs-bgname[aria-checked="true"] .cs-hexchip{background:#b4b4bc;color:#151517}.cs-side .cs-bgtxt .mono{color:#a9a9b3}.cs-side .cs-bgsw{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}';
   let root = null; var GEN = [];
   const PRESETS = {
-    after: { colors: 'fixed', inkv: 'soft', label: 'bg' },
-    before: { colors: 'original', inkv: 'pure', label: 'ink' }
+    after: { colors: 'fixed', inkv: 'soft', label: 'bg', cardC: 'boost' },
+    before: { colors: 'original', inkv: 'pure', label: 'ink', cardC: 'today' }
   };
   const presetOf = () => Object.keys(PRESETS).find((k) => Object.entries(PRESETS[k]).every(([key, v]) => S[key] === v)) || null;
   let onChangeFn = null;

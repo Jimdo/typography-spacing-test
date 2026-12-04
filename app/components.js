@@ -109,7 +109,7 @@
   const nod = (h) => h.replace(/ data-(?:anat|rl-pad|rl-gap)(?:="[^"]*")?/g, '');
   const pnl = (st) => { const sub = st === 'sub';
     const head = nod(bar(sub ? 'sub' : st === 'top' ? 'main' : 'scrolled')).replace('<div class="cu-apbar', '<div data-anat="2" class="cu-apbar');
-    const inner = sub ? '<div class="cu-psub" data-rl-pad data-rl-gap><div class="cu-pgroup"><b>Font size</b><span>Changes all text and the space around it</span></div><div class="cu-prow">' + [['Small', 15, 'rest'], ['Medium', 18, 'sel'], ['Large', 22, 'rest']].map(([l, n, x]) => nod(face(x, l, n))).join('') + '</div></div>'
+    const inner = sub ? '<div class="cu-psub" data-rl-pad data-rl-gap><div class="cu-pgroup"><b>Font size</b><span>Changes all text on your site and the space around it</span></div><div class="cu-prow">' + [['Small', 15, 'rest'], ['Medium', 18, 'sel'], ['Large', 22, 'rest']].map(([l, n, x]) => nod(face(x, l, n))).join('') + '</div></div>'
       : '<div class="cu-psec" data-rl-pad data-rl-gap>' + nod(kick('Theme')) + nod(themeCard('rest')) + '</div><div class="cu-pdet" data-rl-pad data-rl-gap>' + nod(card('rest')) + nod(card('rest')).replace('>Fonts<', '>Buttons<') + nod(card('rest')).replace('>Fonts<', '>Animation<') + '</div>';
     const fade = st !== 'end' && st !== 'sub';
     return '<div class="cu-pnl" data-anat="1"><div class="cu-pnlin">' + head + '<div class="cu-pbody cu-' + st + (fade ? ' cu-pfaded' : '') + '" data-anat="3"><div class="cu-pscroll">' + inner + '</div>' + (fade ? '<span class="cu-pfade" data-anat="4"></span>' : '') + '</div></div></div>'; };
@@ -136,10 +136,10 @@
   const SZ = { size: [['S', 'Small'], ['M', 'Medium'], ['L', 'Large']], scale: [['subtle', 'Subtle'], ['balanced', 'Balanced'], ['expressive', 'Strong']], density: [['compact', 'Compact'], ['regular', 'Regular'], ['spacious', 'Spacious']] };
   const TSH = (k, d) => { let t = d; try { t = window.TypeSystem[k](); } catch (e) { /* no engine */ } return String(t).replace(/\.$/, ''); }; // no closing period, as in the panel (Nov 20)
   // each control's faces follow the other controls' current values, as in the panel
-  const gSize = (st, hint) => grpF('Font size', hint || TSH('sizeHint', 'Changes all text and the space around it'), SZ.size.map(([v, l]) => optF(v === st.size ? 'sel' : 'rest', l, pageF({ size: v, scale: st.scale }))));
+  const gSize = (st, hint) => grpF('Font size', hint || TSH('sizeHint', 'Changes all text on your site and the space around it'), SZ.size.map(([v, l]) => optF(v === st.size ? 'sel' : 'rest', l, pageF({ size: v, scale: st.scale }))));
   const gScale = (st) => grpF('Headings', TSH('scaleHint', 'Changes how much headings stand out'), SZ.scale.map(([v, l]) => optF(v === st.scale ? 'sel' : 'rest', l, pageF({ size: st.size, scale: v }, true))));
   const gDens = (st) => grpF('Block spacing', 'Changes the space between blocks', SZ.density.map(([v, l]) => optF(v === st.density ? 'sel' : 'rest', l, densF(v))));
-  const gRead = (k) => grpF('Text and headings', 'Small text under bolder headlines puts photos and headlines first. Bigger text under calmer headings is easier to read for long', [['S', 'expressive', 'More to show'], ['M', 'balanced', 'In between'], ['L', 'subtle', 'More to read']].map(([z, c, l], i) => optF(i === k ? 'sel' : 'rest', l, pageF({ size: z, scale: c }))));
+  const gRead = (k) => grpF('Text and headings', 'Changes text and headings together', [['S', 'expressive', 'More to show'], ['M', 'balanced', 'In between'], ['L', 'subtle', 'More to read']].map(([z, c, l], i) => optF(i === k ? 'sel' : 'rest', l, pageF({ size: z, scale: c }))));
   // the mood: one quiet line with its button, and when open JUI's segmented control (the panel's .jui-seg, its CSS in index.html)
   const segJ = (labels, on) => '<div style="padding:4px;margin:4px 0 8px"><div class="jui-seg" role="radiogroup" aria-label="Mood"><span class="jui-seg-indicator" style="width:calc((100% - ' + 4 * (labels.length - 1) + 'px) / ' + labels.length + ');transform:translateX(calc(' + on + ' * (100% + 4px)))"></span>' + labels.map((l, i) => '<span class="jui-seg-item" role="radio" aria-checked="' + (i === on) + '">' + l + '</span>').join('') + '</div></div>';
   const S0 = { size: 'M', scale: 'balanced', density: 'regular' };
@@ -408,7 +408,7 @@
     previews: [['Type sample', 'Heading, Body text'], ['Buttons', 'Primary, Secondary']],
     rings: [['Screen readers', 'Nothing: the rings are hidden, and the card’s name says the three settings']],
     optimize: [['Offering', 'Made for your website'], ['Button', 'Optimize'], ['Applied', 'the rule’s reason, like More room around your images'], ['Button, applied', 'Undo'], ['Live region, applied', 'Optimized: <the reason>'], ['Live region, undone', 'Undone: your earlier sizing and spacing is back']],
-    face: [['Font size', 'Small, Medium, Large'], ['Headings', 'Subtle, Balanced, Strong'], ['Block spacing', 'Compact, Regular, Spacious'], ['Button shape', 'Sharp, Rounded, Pill'], ['Hints', 'Changes all text and the space around it · Changes how much headings stand out · Changes the space between blocks']],
+    face: [['Font size', 'Small, Medium, Large'], ['Headings', 'Subtle, Balanced, Strong'], ['Block spacing', 'Compact, Regular, Spacious'], ['Button shape', 'Sharp, Rounded, Pill'], ['Hints', 'Changes all text on your site and the space around it · Changes how much headings stand out · Changes the space between blocks']],
     save: [['Title', 'Save your theme'], ['Text', 'Keep your changes as a theme of your own. You’ll find it at the top of Themes.'], ['Text, replacing', 'This replaces your saved theme, “Studio calm”. You can keep one theme of your own.'], ['Field', 'Theme name'], ['Buttons', 'Cancel, Save theme'], ['On the theme card', 'You’ve made changes, Reset, Save']],
   };
   // the motion inside each part (Alberto, Nov 3): a loop of it, every CSS value, and how to build it

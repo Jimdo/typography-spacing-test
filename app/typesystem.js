@@ -30,7 +30,7 @@
   // settings). One sentence on what each one changes, one on what it leaves alone; no numbers, ratios, or tokens (the
   // Guide and the Type scale tab have those). Shared by the Type sidebar and Edit Design
   // Font size and Headings (Nov 4, Alberto, after the Nov 4 meeting: the title says what changes, the options say how much)
-  const sizeHint = () => 'Changes all text and the space around it.';
+  const sizeHint = () => 'Changes all text on your site and the space around it.';
   const scaleHint = () => 'Changes how much headings stand out.';
   const densityHint = () => 'How long the eye rests between sections: the room around and between blocks. The space between elements inside a block comes from Font size.';
   // Scale: how far apart the steps are, also as pairs of established ratios, one named ratio apart at each end (Oct 28):
